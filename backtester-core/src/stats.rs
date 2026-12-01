@@ -1584,6 +1584,129 @@ mod tests {
         assert!((sortino_simd - sortino_scalar).abs() < 1e-10);
     }
 
+    // Characterization tests for the private SIMD helpers: they pin the
+    // current behavior (including remainder handling) so that refactors of
+    // the chunking strategy cannot silently change results.
+    fn assert_close(actual: f64, expected: f64) {
+        let tol = 1e-9 * actual.abs().max(expected.abs()).max(1.0);
+        assert!(
+            (actual - expected).abs() <= tol,
+            "actual={actual} expected={expected}"
+        );
+    }
+
+    fn naive_sum(pnl: &[i64]) -> f64 {
+        pnl.iter().map(|&x| x as f64).sum()
+    }
+
+    fn naive_sum_sq_diff(pnl: &[i64], mean: f64) -> f64 {
+        pnl.iter()
+            .map(|&x| {
+                let d = x as f64 - mean;
+                d * d
+            })
+            .sum()
+    }
+
+    fn naive_downside_sq(pnl: &[i64]) -> f64 {
+        pnl.iter()
+            .filter(|&&x| x < 0)
+            .map(|&x| {
+                let d = x as f64;
+                d * d
+            })
+            .sum()
+    }
+
+    #[test]
+    fn test_simd_helpers_match_naive_across_lengths() {
+        // Mixed signs and magnitudes: large values expose summation-order
+        // differences, short lengths exercise the remainder path.
+        let base: [i64; 17] = [
+            100_000_000_000,
+            -3,
+            250_000,
+            -99_999_999_999,
+            7,
+            0,
+            -1_250_000,
+            42,
+            -8_000_000,
+            1,
+            999_999,
+            -250_000,
+            5_000_000_000,
+            -13,
+            777,
+            -64,
+            10_000,
+        ];
+        for len in [0usize, 1, 3, 4, 5, 7, 8, 11, 16, 17] {
+            let pnl = &base[..len];
+            let mean = if len == 0 {
+                0.0
+            } else {
+                naive_sum(pnl) / len as f64
+            };
+            assert_close(simd_sum_f64_from_i64(pnl), naive_sum(pnl));
+            assert_close(simd_sum_sq_diff(pnl, mean), naive_sum_sq_diff(pnl, mean));
+            assert_close(simd_sum_downside_sq(pnl), naive_downside_sq(pnl));
+        }
+        // All-positive and all-negative series (downside path fully off / on).
+        let pos: [i64; 9] = [1, 10, 100, 1_000, 10_000, 100_000, 1_000_000, 5, 50];
+        let neg: [i64; 9] = [-1, -10, -100, -1_000, -10_000, -100_000, -1_000_000, -5, -50];
+        for pnl in [&pos[..], &neg[..]] {
+            let mean = naive_sum(pnl) / pnl.len() as f64;
+            assert_close(simd_sum_f64_from_i64(pnl), naive_sum(pnl));
+            assert_close(simd_sum_sq_diff(pnl, mean), naive_sum_sq_diff(pnl, mean));
+            assert_close(simd_sum_downside_sq(pnl), naive_downside_sq(pnl));
+        }
+    }
+
+    #[test]
+    fn test_simd_helpers_golden_bits() {
+        // Golden bit patterns captured from the pre-refactor (chunks_exact)
+        // implementation. Chunk iteration order and remainder order are
+        // unchanged by the as_chunks refactor, so results must stay
+        // bit-identical.
+        let s11: [i64; 11] = [
+            -5_000_000, 10_000_000, -2_500_000, 7_500_000, 0, 1_250_000, -3_750_000, 9_000_000,
+            -1_000_000, 4_000_000, 2_000_000,
+        ];
+        let s17: [i64; 17] = [
+            100_000_000_000,
+            -3,
+            250_000,
+            -99_999_999_999,
+            7,
+            0,
+            -1_250_000,
+            42,
+            -8_000_000,
+            1,
+            999_999,
+            -250_000,
+            5_000_000_000,
+            -13,
+            777,
+            -64,
+            10_000,
+        ];
+        // (sum, sum_sq_diff, downside_sq) bits per series, in order s11, s17.
+        let golden: [(u64, u64, u64); 2] = [
+            (4716536572533538816, 4822767274386332951, 4811268802404319232), // s11
+            (4752028247765549056, 4940719174199438829, 4936209963583921441), // s17
+        ];
+        for (pnl, &(sum_bits, sq_bits, down_bits)) in [&s11[..], &s17[..]].iter().zip(golden.iter())
+        {
+            let sum = simd_sum_f64_from_i64(pnl);
+            assert_eq!(sum.to_bits(), sum_bits);
+            let mean = sum / pnl.len() as f64;
+            assert_eq!(simd_sum_sq_diff(pnl, mean).to_bits(), sq_bits);
+            assert_eq!(simd_sum_downside_sq(pnl).to_bits(), down_bits);
+        }
+    }
+
     #[test]
     fn test_equity_curve_simd_matches_scalar() {
         let deltas: Vec<(TsExchangeNs, i64)> = (0..17)
