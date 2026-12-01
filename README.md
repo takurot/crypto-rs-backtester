@@ -1,16 +1,34 @@
-### crypto-rs-backtester
+# crypto-rs-backtester
 
+## Your backtest is lying to you.
+
+**No look-ahead. No float rounding. No guesswork.**
+
+[![PyPI version](https://img.shields.io/pypi/v/crypto-rs-backtester.svg)](https://pypi.org/project/crypto-rs-backtester/)
+[![CI](https://github.com/takurot/crypto-rs-backtester/actions/workflows/ci.yml/badge.svg)](https://github.com/takurot/crypto-rs-backtester/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/takurot/crypto-rs-backtester/blob/main/example/colab_backtester_demo.ipynb)
+
+A deterministic, event-driven simulation engine for tick-level backtesting, designed for researchers: a Rust core with a fixed-point money path, explicit latency and queue modeling, and three separated timelines — with Python (Polars) as the research interface.
+
+| | |
+|---|---|
+| Throughput | ~7.45M ticks/sec (event loop; 1M synthetic ticks in 134 ms, Criterion median — representative local benchmark, see the [landing page](https://crypto-rs-backtester.web.app/) for details) |
+| Money path | Fixed-point `i64` end to end — no `f64` in monetary logic |
+| Timelines | `ts_exchange` (ground truth) / `ts_local` (what the strategy observes) / `ts_sim` (total order of all events) |
+| Determinism | Seeded RNG, stable tie-breaking for identical timestamps |
+
+```bash
+pip install crypto-rs-backtester
+```
+
+**Links:** [Landing page](https://crypto-rs-backtester.web.app/) · [Colab demo](https://colab.research.google.com/github/takurot/crypto-rs-backtester/blob/main/example/colab_backtester_demo.ipynb) · [Video](https://www.youtube.com/watch?v=uDZWLtjLWUI) · Japanese version: `README.ja.md`
 
 ### Video
 
 [![Your Crypto Backtest Is Lying to You - Fix It with Rust | crypto-rs-backtester](https://i.ytimg.com/vi/uDZWLtjLWUI/hqdefault.jpg)](https://www.youtube.com/watch?v=uDZWLtjLWUI)
 
 [Your Crypto Backtest Is Lying to You - Fix It with Rust | crypto-rs-backtester](https://www.youtube.com/watch?v=uDZWLtjLWUI)
-
-Japanese version: see `README.ja.md`.
-
-A tick-level, high-precision backtester powered by Rust × Python (Polars), designed for researchers. WIP.
 
 - Goal: Combine Python's agility with Rust's deterministic, high-performance simulation to eliminate performance bottlenecks, look-ahead bias, and poor reproducibility.
 - Scope: Mainly crypto spot/futures (CEX). Validates microstructure such as multi-exchange, latency, and queue position.
