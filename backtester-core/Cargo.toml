@@ -20,10 +20,11 @@ rand = { version = "0.8", features = ["small_rng"] }
 thiserror = { version = "1", optional = true }
 serde = { version = "1", features = ["derive"], optional = true }
 log = { version = "0.4", optional = true }
-rust_decimal = { version = "1", optional = true }
-memmap2 = "0.9"
-arrow = { version = "55", features = ["ffi", "ipc_compression"] }
-polars = { version = "0.40", optional = true }
+rust_decimal = { version = "1.43", optional = true }
+memmap2 = "0.9.11"
+arrow = { version = "57.3.3", features = ["ffi", "ipc_compression"] }
+# Keep the optional Rust dependency without its unused default I/O features.
+polars = { version = "0.45.1", default-features = false, optional = true }
 rayon = "1.11.0"
 rustc-hash = "2.1.1"
 wide = "0.7"
