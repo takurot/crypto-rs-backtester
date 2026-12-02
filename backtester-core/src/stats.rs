@@ -732,8 +732,8 @@ fn simd_reduce_sum(v: f64x4) -> f64 {
 
 fn simd_sum_f64_from_i64(pnl: &[i64]) -> f64 {
     let mut sum_vec = f64x4::splat(0.0);
-    let mut chunks = pnl.chunks_exact(4);
-    for chunk in &mut chunks {
+    let (chunks, remainder) = pnl.as_chunks::<4>();
+    for chunk in chunks {
         let v = f64x4::from([
             chunk[0] as f64,
             chunk[1] as f64,
@@ -743,7 +743,7 @@ fn simd_sum_f64_from_i64(pnl: &[i64]) -> f64 {
         sum_vec += v;
     }
     let mut sum = simd_reduce_sum(sum_vec);
-    for &x in chunks.remainder() {
+    for &x in remainder {
         sum += x as f64;
     }
     sum
@@ -752,8 +752,8 @@ fn simd_sum_f64_from_i64(pnl: &[i64]) -> f64 {
 fn simd_sum_sq_diff(pnl: &[i64], mean: f64) -> f64 {
     let mut sum_vec = f64x4::splat(0.0);
     let mean_vec = f64x4::splat(mean);
-    let mut chunks = pnl.chunks_exact(4);
-    for chunk in &mut chunks {
+    let (chunks, remainder) = pnl.as_chunks::<4>();
+    for chunk in chunks {
         let v = f64x4::from([
             chunk[0] as f64,
             chunk[1] as f64,
@@ -764,7 +764,7 @@ fn simd_sum_sq_diff(pnl: &[i64], mean: f64) -> f64 {
         sum_vec += d * d;
     }
     let mut sum = simd_reduce_sum(sum_vec);
-    for &x in chunks.remainder() {
+    for &x in remainder {
         let d = x as f64 - mean;
         sum += d * d;
     }
@@ -774,8 +774,8 @@ fn simd_sum_sq_diff(pnl: &[i64], mean: f64) -> f64 {
 fn simd_sum_downside_sq(pnl: &[i64]) -> f64 {
     let mut sum_vec = f64x4::splat(0.0);
     let zero = f64x4::splat(0.0);
-    let mut chunks = pnl.chunks_exact(4);
-    for chunk in &mut chunks {
+    let (chunks, remainder) = pnl.as_chunks::<4>();
+    for chunk in chunks {
         let v = f64x4::from([
             chunk[0] as f64,
             chunk[1] as f64,
@@ -786,7 +786,7 @@ fn simd_sum_downside_sq(pnl: &[i64]) -> f64 {
         sum_vec += neg * neg;
     }
     let mut sum = simd_reduce_sum(sum_vec);
-    for &x in chunks.remainder() {
+    for &x in remainder {
         let d = x as f64;
         if d < 0.0 {
             sum += d * d;
@@ -1654,7 +1654,9 @@ mod tests {
         }
         // All-positive and all-negative series (downside path fully off / on).
         let pos: [i64; 9] = [1, 10, 100, 1_000, 10_000, 100_000, 1_000_000, 5, 50];
-        let neg: [i64; 9] = [-1, -10, -100, -1_000, -10_000, -100_000, -1_000_000, -5, -50];
+        let neg: [i64; 9] = [
+            -1, -10, -100, -1_000, -10_000, -100_000, -1_000_000, -5, -50,
+        ];
         for pnl in [&pos[..], &neg[..]] {
             let mean = naive_sum(pnl) / pnl.len() as f64;
             assert_close(simd_sum_f64_from_i64(pnl), naive_sum(pnl));
@@ -1694,8 +1696,16 @@ mod tests {
         ];
         // (sum, sum_sq_diff, downside_sq) bits per series, in order s11, s17.
         let golden: [(u64, u64, u64); 2] = [
-            (4716536572533538816, 4822767274386332951, 4811268802404319232), // s11
-            (4752028247765549056, 4940719174199438829, 4936209963583921441), // s17
+            (
+                4716536572533538816,
+                4822767274386332951,
+                4811268802404319232,
+            ), // s11
+            (
+                4752028247765549056,
+                4940719174199438829,
+                4936209963583921441,
+            ), // s17
         ];
         for (pnl, &(sum_bits, sq_bits, down_bits)) in [&s11[..], &s17[..]].iter().zip(golden.iter())
         {
