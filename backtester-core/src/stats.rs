@@ -1587,6 +1587,30 @@ mod tests {
     // Characterization tests for the private SIMD helpers: they pin the
     // current behavior (including remainder handling) so that refactors of
     // the chunking strategy cannot silently change results.
+
+    /// Shared 17-element series: mixed signs and mixed magnitudes (large
+    /// values expose summation-order differences; short prefixes exercise
+    /// every remainder length).
+    const MIXED_17: [i64; 17] = [
+        100_000_000_000,
+        -3,
+        250_000,
+        -99_999_999_999,
+        7,
+        0,
+        -1_250_000,
+        42,
+        -8_000_000,
+        1,
+        999_999,
+        -250_000,
+        5_000_000_000,
+        -13,
+        777,
+        -64,
+        10_000,
+    ];
+
     fn assert_close(actual: f64, expected: f64) {
         let tol = 1e-9 * actual.abs().max(expected.abs()).max(1.0);
         assert!(
@@ -1620,28 +1644,8 @@ mod tests {
 
     #[test]
     fn test_simd_helpers_match_naive_across_lengths() {
-        // Mixed signs and magnitudes: large values expose summation-order
-        // differences, short lengths exercise the remainder path.
-        let base: [i64; 17] = [
-            100_000_000_000,
-            -3,
-            250_000,
-            -99_999_999_999,
-            7,
-            0,
-            -1_250_000,
-            42,
-            -8_000_000,
-            1,
-            999_999,
-            -250_000,
-            5_000_000_000,
-            -13,
-            777,
-            -64,
-            10_000,
-        ];
-        for len in [0usize, 1, 3, 4, 5, 7, 8, 11, 16, 17] {
+        let base = MIXED_17;
+        for len in [0usize, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 16, 17] {
             let pnl = &base[..len];
             let mean = if len == 0 {
                 0.0
@@ -1675,26 +1679,12 @@ mod tests {
             -5_000_000, 10_000_000, -2_500_000, 7_500_000, 0, 1_250_000, -3_750_000, 9_000_000,
             -1_000_000, 4_000_000, 2_000_000,
         ];
-        let s17: [i64; 17] = [
-            100_000_000_000,
-            -3,
-            250_000,
-            -99_999_999_999,
-            7,
-            0,
-            -1_250_000,
-            42,
-            -8_000_000,
-            1,
-            999_999,
-            -250_000,
-            5_000_000_000,
-            -13,
-            777,
-            -64,
-            10_000,
-        ];
+        let s17 = MIXED_17;
         // (sum, sum_sq_diff, downside_sq) bits per series, in order s11, s17.
+        // s11 decimals: sum = 21500000.0, sq_diff ~= 2.6310227272727272e14,
+        //   downside = 46312500000000.0
+        // s17 decimals: sum = 4991760747.0, sq_diff ~= 2.002353432087846e22,
+        //   downside ~= 1.0000000065425e22
         let golden: [(u64, u64, u64); 2] = [
             (
                 4716536572533538816,
