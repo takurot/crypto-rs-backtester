@@ -81,8 +81,8 @@ fn test_engine_increases_batch_size_when_fast() {
     let n_ticks = 50000;
     let mut source = VecTickSource::new(n_ticks);
     // Overwrite ts to be dense
-    for i in 0..n_ticks {
-        source.ticks[i].ts_exchange = i as i64 * 1000; // 1us apart
+    for (i, tick) in source.ticks.iter_mut().enumerate() {
+        tick.ts_exchange = i as i64 * 1000; // 1us apart
     }
 
     let mut engine = Engine::new(ConservativeQueue, FastStrategy, config, latency);
@@ -158,8 +158,8 @@ fn test_engine_decreases_batch_size_when_slow() {
     // 500 ticks @ 50µs = 25ms of sim time => 250 batches of 100µs each
     let n_ticks = 500;
     let mut source = VecTickSource::new(n_ticks);
-    for i in 0..n_ticks {
-        source.ticks[i].ts_exchange = i as i64 * 50_000; // 50µs apart
+    for (i, tick) in source.ticks.iter_mut().enumerate() {
+        tick.ts_exchange = i as i64 * 50_000; // 50µs apart
     }
 
     let mut engine = Engine::new(ConservativeQueue, SlowStrategy, config, latency);
